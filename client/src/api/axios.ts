@@ -1,9 +1,15 @@
 import axios from "axios";
 
-const rawApiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+const rawApiUrl =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD
+    ? "https://kanban-board-rgrk.onrender.com/api"
+    : "http://localhost:8000/api");
+
 export const API_URL = rawApiUrl.replace(/\/+$/, "");
 
 let simulateNextFailure = false;
+
 const failureListeners = new Set<(armed: boolean) => void>();
 
 export const setSimulateNextFailure = (armed: boolean) => {
@@ -17,6 +23,7 @@ export const subscribeSimulateFailure = (
   listener: (armed: boolean) => void,
 ) => {
   failureListeners.add(listener);
+
   return () => {
     failureListeners.delete(listener);
   };
@@ -27,7 +34,7 @@ const api = axios.create({
   headers: {
     "Content-Type": "application/json",
   },
-  timeout: 15000,
+  timeout: 30000,
 });
 
 api.interceptors.request.use((config) => {
