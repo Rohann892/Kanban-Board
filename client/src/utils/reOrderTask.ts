@@ -11,7 +11,7 @@ export const reorderTasks = (
 
   const newStatus = updates.status ?? task.status;
 
-  // Normal task details update
+  // Normal task details update without status/position change
   if (newStatus === task.status && updates.position === undefined) {
     return tasks.map((t) => (t.id === taskId ? { ...t, ...updates } : t));
   }
@@ -34,7 +34,7 @@ export const reorderTasks = (
     ),
   );
 
-  const updatedTask = {
+  const updatedTask: Task = {
     ...task,
     ...updates,
     status: newStatus,
@@ -62,4 +62,20 @@ export const reorderTasks = (
   }));
 
   return [...otherTasks, ...reorderedSource, ...reorderedDestination];
+};
+
+export const removeTaskOptimistically = (
+  tasks: Task[],
+  taskId: string,
+): Task[] => {
+  const target = tasks.find((t) => t.id === taskId);
+  if (!target) return tasks;
+
+  return tasks
+    .filter((t) => t.id !== taskId)
+    .map((t) =>
+      t.status === target.status && t.position > target.position
+        ? { ...t, position: t.position - 1 }
+        : t,
+    );
 };

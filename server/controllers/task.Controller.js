@@ -2,95 +2,149 @@ import Task from "../models/task.js";
 import mongoose from "mongoose";
 import { reorderTask } from "../utils/taskPosition.js";
 import { broadcastEvent } from "../services/sseService.js";
+
+const VALID_STATUSES = ["Backlog", "Todo", "In Progress", "Done"];
+const VALID_PRIORITIES = ["low", "medium", "high"];
+
 // 1. Get all tasks
-export const getBoard = async (req, res) => {
+export const getBoard = async (_req, res) => {
     try {
         const tasks = await Task.find().sort({
-            position: 1
+            status: 1,
+            position: 1,
         });
 
         return res.status(200).json(tasks);
-
     } catch (error) {
         return res.status(500).json({
-            message: error.message
+            message: error.message,
         });
     }
 };
 
 // 2. Create a new task
-
 export const createTask = async (req, res) => {
     try {
         const {
             title,
-            description,
-            priority,
-            assignee,
-            status = "Backlog"
-        } = req.body;
+            description = "",
+            priority = "medium",
+            assignee = "",
+            status = "Backlog",
+        } = req.body ?? {};
 
-        const lastTask = await Task.findOne({
-            status
-        }).sort({ position: -1 });
+        if (typeof title !== "string" || !title.trim()) {
+            return res.status(400).json({
+                message: "Task title is required",
+            });
+        }
 
-        const position = lastTask
-            ? lastTask.position + 1
-            : 0;
+        if (!VALID_STATUSES.includes(status)) {
+            return res.status(400).json({
+                message: "Invalid status",
+            });
+        }
+
+        if (!VALID_PRIORITIES.includes(priority)) {
+            return res.status(400).json({
+                message: "Invalid priority",
+            });
+        }
+
+        if (typeof description !== "string" || typeof assignee !== "string") {
+            return res.status(400).json({
+                message: "Description and assignee must be strings",
+            });
+        }
+
+        const position = await Task.countDocuments({ status });
 
         const task = await Task.create({
-            title,
-            description,
+            title: title.trim(),
+            description: description.trim(),
             priority,
-            assignee,
+            assignee: assignee.trim(),
             status,
-            position
+            position,
         });
 
-        // Broadcast newly created task
+        // Broadcast newly created task after DB write succeeds
         broadcastEvent("task:created", task);
 
         return res.status(201).json(task);
-
     } catch (error) {
-        return res.status(
-            error.name === "ValidationError" ? 400 : 500
-        ).json({
-            message: error.message
-        });
+        return res
+            .status(error.name === "ValidationError" ? 400 : 500)
+            .json({
+                message: error.message,
+            });
     }
 };
 
-
-
 // 3. Update an existing task
-
-
 export const updateTask = async (req, res) => {
-
     const { id } = req.params;
 
     if (!mongoose.isValidObjectId(id)) {
         return res.status(400).json({
-            message: "Invalid task ID"
+            message: "Invalid task ID",
         });
     }
 
-    // Validate request body
+    const body = req.body ?? {};
     const allowedFields = [
         "title",
         "description",
         "priority",
         "assignee",
         "status",
-        "position"
+        "position",
     ];
 
-    if (!allowedFields.some(
-        field => Object.hasOwn(req.body ?? {}, field)
-    )) {
+    if (!allowedFields.some((field) => Object.hasOwn(body, field))) {
         return res.status(400).json({
-            message: "No valid fields to update"
+            message: "No valid fields to update",
+        });
+    }
+
+    const { title, description, priority, assignee, status, position } = body;
+
+    if (title !== undefined && (typeof title !== "string" || !title.trim())) {
+        return res.status(400).json({
+            message: "Task title cannot be empty",
+        });
+    }
+
+    if (description !== undefined && typeof description !== "string") {
+        return res.status(400).json({
+            message: "Invalid description",
+        });
+    }
+
+    if (assignee !== undefined && typeof assignee !== "string") {
+        return res.status(400).json({
+            message: "Invalid assignee",
+        });
+    }
+
+    if (priority !== undefined && !VALID_PRIORITIES.includes(priority)) {
+        return res.status(400).json({
+            message: "Invalid priority",
+        });
+    }
+
+    if (status !== undefined && !VALID_STATUSES.includes(status)) {
+        return res.status(400).json({
+            message: "Invalid status",
+        });
+    }
+
+    if (
+        position !== undefined &&
+        (!Number.isInteger(position) || position < 0)
+    ) {
+        return res.status(400).json({
+            message: "Invalid position",
         });
     }
 
@@ -102,9 +156,7 @@ export const updateTask = async (req, res) => {
         let updatedTask;
 
         await session.withTransaction(async () => {
-
-            const task = await Task.findById(id)
-                .session(session);
+            const task = await Task.findById(id).session(session);
 
             if (!task) {
                 const error = new Error("Task not found");
@@ -112,120 +164,65 @@ export const updateTask = async (req, res) => {
                 throw error;
             }
 
-            const {
-                title,
-                description,
-                priority,
-                assignee,
-                status,
-                position
-            } = req.body;
-
-            const validStatuses = [
-                "Backlog",
-                "Todo",
-                "In Progress",
-                "Done"
-            ];
-
-            // Validate status
-            if (
-                status !== undefined &&
-                !validStatuses.includes(status)
-            ) {
-                const error = new Error("Invalid status");
-                error.statusCode = 400;
-                throw error;
-            }
-
-            // Validate position
-            if (
-                position !== undefined &&
-                (!Number.isInteger(position) || position < 0)
-            ) {
-                const error = new Error("Invalid position");
-                error.statusCode = 400;
-                throw error;
-            }
-
-            // Handle drag and drop
-            if (
-                status !== undefined ||
-                position !== undefined
-            ) {
+            // Handle drag and drop or column change
+            if (status !== undefined || position !== undefined) {
                 const newStatus = status ?? task.status;
 
                 let newPosition = position;
 
                 if (newPosition === undefined) {
-                    newPosition = newStatus !== task.status
-                        ? await Task.countDocuments({
-                            status: newStatus
-                        }).session(session)
-                        : task.position;
+                    newPosition =
+                        newStatus !== task.status
+                            ? await Task.countDocuments({
+                                  status: newStatus,
+                              }).session(session)
+                            : task.position;
                 }
 
-                await reorderTask(
-                    task,
-                    newStatus,
-                    newPosition,
-                    session
-                );
+                await reorderTask(task, newStatus, newPosition, session);
             }
 
             // Update other task details
-            if (title !== undefined)
-                task.title = title;
-
-            if (description !== undefined)
-                task.description = description;
-
-            if (priority !== undefined)
-                task.priority = priority;
-
-            if (assignee !== undefined)
-                task.assignee = assignee;
+            if (title !== undefined) task.title = title.trim();
+            if (description !== undefined) task.description = description.trim();
+            if (priority !== undefined) task.priority = priority;
+            if (assignee !== undefined) task.assignee = assignee.trim();
 
             updatedTask = await task.save({ session });
-
         });
 
-        // NEW: Broadcast after transaction commits
+        // Broadcast only after transaction commits
         broadcastEvent("board:updated", {
-            id: updatedTask.id
+            id: updatedTask.id,
         });
 
         return res.status(200).json(updatedTask);
-
     } catch (error) {
-
-        return res.status(
-            error.statusCode ||
-            (error.name === "ValidationError" ||
-                error.name === "CastError" ? 400 : 500)
-        ).json({
-            message: error.message
-        });
-
+        return res
+            .status(
+                error.statusCode ||
+                    (error.name === "ValidationError" ||
+                    error.name === "CastError"
+                        ? 400
+                        : 500)
+            )
+            .json({
+                message: error.message,
+            });
     } finally {
-
         if (session) {
             await session.endSession();
         }
     }
 };
 
-
-
 // 4. Delete a task
-
 export const deleteTask = async (req, res) => {
-
     const { id } = req.params;
 
     if (!mongoose.isValidObjectId(id)) {
         return res.status(400).json({
-            message: "Invalid task ID"
+            message: "Invalid task ID",
         });
     }
 
@@ -235,9 +232,7 @@ export const deleteTask = async (req, res) => {
         session = await mongoose.startSession();
 
         await session.withTransaction(async () => {
-
-            const task = await Task.findById(id)
-                .session(session);
+            const task = await Task.findById(id).session(session);
 
             if (!task) {
                 const error = new Error("Task not found");
@@ -248,19 +243,16 @@ export const deleteTask = async (req, res) => {
             const { status, position } = task;
 
             // Delete the task
-            await Task.deleteOne(
-                { _id: id },
-                { session }
-            );
+            await Task.deleteOne({ _id: id }, { session });
 
             // Rearrange remaining task positions
             await Task.updateMany(
                 {
                     status,
-                    position: { $gt: position }
+                    position: { $gt: position },
                 },
                 {
-                    $inc: { position: -1 }
+                    $inc: { position: -1 },
                 },
                 { session }
             );
@@ -268,25 +260,19 @@ export const deleteTask = async (req, res) => {
 
         // Broadcast only after transaction commits
         broadcastEvent("task:deleted", { id });
-
         broadcastEvent("board:updated", { id });
 
         return res.status(200).json({
             message: "Task deleted successfully",
-            id
+            id,
         });
-
     } catch (error) {
-        return res.status(
-            error.statusCode || 500
-        ).json({
-            message: error.message
+        return res.status(error.statusCode || 500).json({
+            message: error.message,
         });
-
     } finally {
         if (session) {
             await session.endSession();
         }
     }
 };
-

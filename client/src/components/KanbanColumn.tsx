@@ -17,6 +17,7 @@ interface Props {
   onTaskClick: (task: Task) => void;
   onAddTask: (status: Status) => void;
   disabled?: boolean;
+  isDropTarget?: boolean;
 }
 
 const statusColors: Record<Status, string> = {
@@ -32,11 +33,14 @@ export default function KanbanColumn({
   onTaskClick,
   onAddTask,
   disabled,
+  isDropTarget,
 }: Props) {
   const { setNodeRef, isOver } = useDroppable({
     id: status,
     disabled,
   });
+
+  const highlighted = !disabled && (isOver || isDropTarget);
 
   return (
     <section
@@ -44,7 +48,7 @@ export default function KanbanColumn({
       className={`min-h-[480px] min-w-0 rounded-xl
                 border bg-slate-900/80 p-3 transition-colors
                 ${
-                  isOver
+                  highlighted
                     ? "border-indigo-500 bg-indigo-500/5"
                     : "border-slate-800"
                 }`}
@@ -65,7 +69,7 @@ export default function KanbanColumn({
         </span>
 
         <button
-          disabled={disabled}
+          type="button"
           onClick={() => onAddTask(status)}
           aria-label={`Add task to ${status}`}
           className="ml-auto rounded-md p-1
@@ -104,7 +108,7 @@ export default function KanbanColumn({
       </SortableContext>
 
       <button
-        disabled={disabled}
+        type="button"
         onClick={() => onAddTask(status)}
         className="mt-4 flex w-full items-center
                 justify-center gap-2 rounded-lg py-2

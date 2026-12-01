@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useIsMutating } from "@tanstack/react-query";
 
 import {
+  AlertTriangle,
   LayoutDashboard,
   Plus,
-  Search,
   Wifi,
   WifiOff,
   ListTodo,
@@ -23,13 +23,23 @@ import {
 } from "../hooks/useTask";
 
 import { useSSE } from "../hooks/useSSE";
+import {
+  getSimulateNextFailure,
+  setSimulateNextFailure,
+  subscribeSimulateFailure,
+} from "../api/axios";
 
 import KanbanBoard from "../components/KanbanBoard";
 import TaskModal from "../components/TaskModel";
+import SearchBar from "../components/SearchBar";
+import Filters from "../components/Filters";
+
+import { PRIORITIES } from "../types/task";
 
 import type {
   Task,
-  Status
+  Status,
+  Priority,
   CreateTaskInput,
   UpdateTaskInput,
 } from "../types/task";
@@ -48,11 +58,26 @@ export default function BoardPage() {
   });
 
   const isPending = pendingMutations > 0;
+  const isModalPending =
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    deleteMutation.isPending;
+
+  const [simulateArmed, setSimulateArmed] = useState<boolean>(() =>
+    getSimulateNextFailure(),
+  );
+
+  useEffect(() => {
+    return subscribeSimulateFailure(setSimulateArmed);
+  }, []);
 
   const [searchParams, setSearchParams] = useSearchParams();
 
   const search = searchParams.get("search") ?? "";
-  const priority = searchParams.get("priority") ?? "all";
+  const rawPriority = searchParams.get("priority") ?? "all";
+  const priority = PRIORITIES.includes(rawPriority as Priority)
+    ? rawPriority
+    : "all";
   const assignee = searchParams.get("assignee") ?? "all";
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -76,6 +101,10 @@ export default function BoardPage() {
     );
   };
 
+  const clearFilters = () => {
+    setSearchParams({}, { replace: true });
+  };
+
   const assignees = [
     ...new Set(tasks.map((task) => task.assignee).filter(Boolean)),
   ].sort();
@@ -96,8 +125,6 @@ export default function BoardPage() {
     search.trim() !== "" || priority !== "all" || assignee !== "all";
 
   const openCreateModal = (status: Status) => {
-    if (isPending) return;
-
     setSelectedTask(null);
     setDefaultStatus(status);
     setModalOpen(true);
@@ -114,25 +141,20 @@ export default function BoardPage() {
   };
 
   const handleSave = (data: CreateTaskInput) => {
-    if (isPending) return;
+    if (isModalPending) return;
 
     if (selectedTask) {
       // Send only fields the user actually changed.
       // This avoids overwriting unrelated remote changes.
-
       const updates: UpdateTaskInput = {};
 
       if (data.title !== selectedTask.title) updates.title = data.title;
-
       if (data.description !== selectedTask.description)
         updates.description = data.description;
-
       if (data.priority !== selectedTask.priority)
         updates.priority = data.priority;
-
       if (data.assignee !== selectedTask.assignee)
         updates.assignee = data.assignee;
-
       if (data.status !== selectedTask.status) updates.status = data.status;
 
       if (Object.keys(updates).length === 0) {
@@ -157,7 +179,7 @@ export default function BoardPage() {
   };
 
   const handleDelete = (id: string) => {
-    if (isPending) return;
+    if (isModalPending) return;
 
     deleteMutation.mutate(id, {
       onSuccess: closeModal,
@@ -194,7 +216,6 @@ export default function BoardPage() {
   return (
     <div className="min-h-screen bg-slate-950">
       {/* Navbar */}
-
       <header
         className="border-b border-slate-800
                 bg-slate-900/70 px-5 py-4"
@@ -217,18 +238,34 @@ export default function BoardPage() {
             </div>
           </div>
 
-          <div
-            className={`flex items-center gap-2
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSimulateNextFailure(!simulateArmed)}
+              title="Arm x-simulate-failure header for the next write request to test optimistic rollback"
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                simulateArmed
+                  ? "border-amber-500/60 bg-amber-500/15 text-amber-300"
+                  : "border-slate-700 bg-slate-800/80 text-slate-400 hover:border-slate-600 hover:text-slate-200"
+              }`}
+            >
+              <AlertTriangle size={13} />
+              {simulateArmed ? "Next update will fail" : "Simulate failure"}
+            </button>
+
+            <div
+              className={`flex items-center gap-2
                         rounded-full px-3 py-1.5 text-xs
                         ${
                           isConnected
                             ? "bg-emerald-500/10 text-emerald-400"
                             : "bg-red-500/10 text-red-400"
                         }`}
-          >
-            {isConnected ? <Wifi size={14} /> : <WifiOff size={14} />}
+            >
+              {isConnected ? <Wifi size={14} /> : <WifiOff size={14} />}
 
-            {isConnected ? "Live connection" : "Reconnecting"}
+              {isConnected ? "Live connection" : "Reconnecting"}
+            </div>
           </div>
         </div>
       </header>
@@ -257,22 +294,28 @@ export default function BoardPage() {
             </h2>
 
             <p className="mt-1 text-sm text-slate-400">
-              Manage, organize and track your team's work.
+              Manage, organize and track your team&apos;s work.
             </p>
           </div>
 
-          <button
-            onClick={() => openCreateModal("Backlog")}
-            disabled={isPending || isLoading || isError}
-            className="btn-primary flex items-center gap-2"
-          >
-            <Plus size={18} />
-            New Task
-          </button>
+          <div className="flex items-center gap-3">
+            {isPending && (
+              <span className="text-xs text-indigo-400">Syncing...</span>
+            )}
+
+            <button
+              type="button"
+              onClick={() => openCreateModal("Backlog")}
+              disabled={isLoading || isError}
+              className="btn-primary flex items-center gap-2"
+            >
+              <Plus size={18} />
+              New Task
+            </button>
+          </div>
         </div>
 
         {/* Statistics */}
-
         <div
           className="mb-6 grid grid-cols-2
                     gap-3 lg:grid-cols-4"
@@ -298,60 +341,25 @@ export default function BoardPage() {
         </div>
 
         {/* Search and filters */}
-
         <div
           className="mb-6 flex flex-wrap items-center
                     gap-3 rounded-xl border border-slate-800
                     bg-slate-900 p-3"
         >
-          <div className="relative min-w-[180px] flex-1">
-            <Search
-              size={17}
-              className="absolute left-3 top-3
-                            text-slate-500"
-            />
+          <SearchBar
+            value={search}
+            onChange={(value) => updateFilter("search", value)}
+          />
 
-            <input
-              value={search}
-              onChange={(e) => updateFilter("search", e.target.value)}
-              placeholder="Search tasks..."
-              className="input-field pl-10"
-            />
-          </div>
-
-          <select
-            value={priority}
-            onChange={(e) => updateFilter("priority", e.target.value)}
-            className="input-field sm:w-40"
-          >
-            <option value="all">All priorities</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </select>
-
-          <select
-            value={assignee}
-            onChange={(e) => updateFilter("assignee", e.target.value)}
-            className="input-field sm:w-44"
-          >
-            <option value="all">All assignees</option>
-
-            {assignees.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-
-          {hasFilters && (
-            <button
-              onClick={() => setSearchParams({})}
-              className="btn-secondary"
-            >
-              Clear filters
-            </button>
-          )}
+          <Filters
+            priority={priority}
+            assignee={assignee}
+            assignees={assignees}
+            hasFilters={hasFilters}
+            onPriorityChange={(value) => updateFilter("priority", value)}
+            onAssigneeChange={(value) => updateFilter("assignee", value)}
+            onClearFilters={clearFilters}
+          />
         </div>
 
         {hasFilters && (
@@ -375,7 +383,11 @@ export default function BoardPage() {
           >
             <p className="text-red-400">{error.message}</p>
 
-            <button onClick={() => refetch()} className="btn-secondary mt-4">
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="btn-secondary mt-4"
+            >
               Retry
             </button>
           </div>
@@ -385,14 +397,14 @@ export default function BoardPage() {
             onTaskClick={openEditModal}
             onAddTask={openCreateModal}
             onMoveTask={(id, updates) => {
-              if (!isPending && !hasFilters) {
+              if (!hasFilters) {
                 updateMutation.mutate({
                   id,
                   updates,
                 });
               }
             }}
-            disabled={isPending || hasFilters}
+            disabled={hasFilters}
           />
         )}
 
@@ -411,7 +423,7 @@ export default function BoardPage() {
           onClose={closeModal}
           onSave={handleSave}
           onDelete={handleDelete}
-          isPending={isPending}
+          isPending={isModalPending}
         />
       )}
     </div>

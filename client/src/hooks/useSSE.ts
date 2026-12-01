@@ -12,13 +12,18 @@ export const useSSE = () => {
   const [isConnected, setIsConnected] = useState(false);
 
   const pendingRefresh = useRef(false);
+  const hasConnectedOnce = useRef(false);
+  const wasDisconnected = useRef(false);
 
   const pendingMutations = useIsMutating({
     mutationKey: MUTATION_KEY,
   });
 
   useEffect(() => {
-    const eventSource = new EventSource(`${API_URL}/events`);
+    let eventSource: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectDelay = 1000;
+    let isDisposed = false;
 
     const refreshBoard = () => {
       const activeMutations = queryClient.isMutating({
@@ -36,30 +41,61 @@ export const useSSE = () => {
       });
     };
 
-    eventSource.onopen = () => {
+    const handleConnected = () => {
       setIsConnected(true);
+      reconnectDelay = 1000;
 
-      console.log("SSE connected successfully");
+      // Refetch board on reconnection (or subsequent connects) to sync missed updates
+      if (hasConnectedOnce.current && wasDisconnected.current) {
+        refreshBoard();
+      }
 
-      // Synchronize after connection or reconnection
-      refreshBoard();
+      hasConnectedOnce.current = true;
+      wasDisconnected.current = false;
     };
 
-    eventSource.addEventListener("task:created", refreshBoard);
+    const connect = () => {
+      if (isDisposed) return;
 
-    eventSource.addEventListener("board:updated", refreshBoard);
+      eventSource = new EventSource(`${API_URL}/events`);
 
-    eventSource.addEventListener("task:deleted", refreshBoard);
+      eventSource.onopen = handleConnected;
+      eventSource.addEventListener("connected", handleConnected);
+      eventSource.addEventListener("task:created", refreshBoard);
+      eventSource.addEventListener("board:updated", refreshBoard);
+      eventSource.addEventListener("task:deleted", refreshBoard);
 
-    eventSource.onerror = () => {
-      setIsConnected(false);
+      eventSource.onerror = () => {
+        setIsConnected(false);
+        wasDisconnected.current = true;
 
-      console.warn("SSE connection interrupted");
+        // If the browser permanently closed the EventSource, reconnect manually
+        if (eventSource && eventSource.readyState === EventSource.CLOSED) {
+          eventSource.close();
+          eventSource = null;
+
+          if (!isDisposed && reconnectTimer === null) {
+            reconnectTimer = setTimeout(() => {
+              reconnectTimer = null;
+              reconnectDelay = Math.min(reconnectDelay * 2, 10000);
+              connect();
+            }, reconnectDelay);
+          }
+        }
+      };
     };
+
+    connect();
 
     // Cleanup when component unmounts
     return () => {
-      eventSource.close();
+      isDisposed = true;
+      if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+      }
+      if (eventSource) {
+        eventSource.close();
+      }
     };
   }, [queryClient]);
 

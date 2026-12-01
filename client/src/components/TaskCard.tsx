@@ -11,9 +11,9 @@ interface Props {
 }
 
 const priorityStyles = {
-  high: "bg-red-500/10 text-red-400",
-  medium: "bg-amber-500/10 text-amber-400",
-  low: "bg-emerald-500/10 text-emerald-400",
+  high: "bg-red-500/10 text-red-400 border border-red-500/20",
+  medium: "bg-amber-500/10 text-amber-400 border border-amber-500/20",
+  low: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20",
 };
 
 export default function TaskCard({ task, onClick, disabled }: Props) {
@@ -32,7 +32,7 @@ export default function TaskCard({ task, onClick, disabled }: Props) {
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: isDragging ? 0.5 : 1,
+    opacity: isDragging ? 0.35 : 1,
   };
 
   return (
@@ -53,11 +53,17 @@ export default function TaskCard({ task, onClick, disabled }: Props) {
         </span>
 
         <button
+          type="button"
           {...attributes}
           {...listeners}
           disabled={disabled}
-          aria-label="Drag task"
-          className="touch-none cursor-grab
+          aria-label={`Drag task ${task.title}`}
+          title={
+            disabled
+              ? "Clear filters to enable drag and drop"
+              : "Drag to reorder or move"
+          }
+          className="touch-none cursor-grab rounded p-0.5
                     text-slate-500 hover:text-slate-200
                     active:cursor-grabbing"
         >
@@ -65,7 +71,11 @@ export default function TaskCard({ task, onClick, disabled }: Props) {
         </button>
       </div>
 
-      <button onClick={() => onClick(task)} className="w-full text-left">
+      <button
+        type="button"
+        onClick={() => onClick(task)}
+        className="w-full text-left"
+      >
         <h3 className="font-semibold text-slate-100">{task.title}</h3>
 
         <p
@@ -92,7 +102,7 @@ export default function TaskCard({ task, onClick, disabled }: Props) {
           )}
         </div>
 
-        <span className="text-xs text-slate-400">
+        <span className="truncate text-xs text-slate-400">
           {task.assignee || "Unassigned"}
         </span>
       </div>

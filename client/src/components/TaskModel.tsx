@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { X, Trash2 } from "lucide-react";
 
@@ -30,64 +30,104 @@ export default function TaskModal({
     assignee: task?.assignee ?? "",
     status: task?.status ?? defaultStatus,
   });
+  const [titleError, setTitleError] = useState("");
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isPending) {
+        onClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isPending, onClose]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!form.title.trim() || isPending) return;
+    const trimmedTitle = form.title.trim();
+    if (!trimmedTitle) {
+      setTitleError("Task title is required.");
+      return;
+    }
+
+    if (isPending) return;
 
     onSave({
       ...form,
-      title: form.title.trim(),
+      title: trimmedTitle,
+      description: form.description.trim(),
+      assignee: form.assignee.trim(),
     });
   };
 
   return (
     <div
+      onClick={() => {
+        if (!isPending) onClose();
+      }}
       className="fixed inset-0 z-50 flex items-center
             justify-center bg-black/70 p-4 backdrop-blur-sm"
     >
       <div
         role="dialog"
         aria-modal="true"
+        aria-labelledby="task-modal-title"
+        onClick={(e) => e.stopPropagation()}
         className="max-h-[90vh] w-full max-w-lg
                 overflow-y-auto rounded-2xl border
                 border-slate-700 bg-slate-900 p-6 shadow-2xl"
       >
         <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-white">
-            {task ? "Task details" : "Create new task"}
-          </h2>
+          <div>
+            <h2 id="task-modal-title" className="text-xl font-bold text-white">
+              {task ? "Task details" : "Create new task"}
+            </h2>
+            {task?.updatedAt && (
+              <p className="mt-1 text-xs text-slate-400">
+                Updated {new Date(task.updatedAt).toLocaleString()}
+              </p>
+            )}
+          </div>
 
           <button
+            type="button"
             onClick={onClose}
             disabled={isPending}
             aria-label="Close modal"
-            className="text-slate-400 hover:text-white"
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X size={22} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <label className="block">
             <span className="mb-2 block text-sm text-slate-300">
-              Task title
+              Task title <span className="text-red-400">*</span>
             </span>
 
             <input
               autoFocus
               required
               value={form.title}
-              onChange={(e) =>
+              onChange={(e) => {
+                const value = e.target.value;
                 setForm({
                   ...form,
-                  title: e.target.value,
-                })
-              }
+                  title: value,
+                });
+                if (titleError && value.trim()) {
+                  setTitleError("");
+                }
+              }}
               placeholder="Enter task title"
               className="input-field"
             />
+            {titleError && (
+              <p className="mt-1.5 text-xs text-red-400">{titleError}</p>
+            )}
           </label>
 
           <label className="block">
