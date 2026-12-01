@@ -5,7 +5,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 
-import { Plus } from "lucide-react";
+import { Inbox, Plus } from "lucide-react";
 
 import TaskCard from "./TaskCard";
 
@@ -21,10 +21,10 @@ interface Props {
 }
 
 const statusColors: Record<Status, string> = {
-  Backlog: "bg-slate-400",
-  Todo: "bg-blue-400",
-  "In Progress": "bg-amber-400",
-  Done: "bg-emerald-400",
+  Backlog: "bg-[#94A3B8]",
+  Todo: "bg-[#6366F1]",
+  "In Progress": "bg-[#FBBF24]",
+  Done: "bg-[#34D399]",
 };
 
 export default function KanbanColumn({
@@ -45,25 +45,26 @@ export default function KanbanColumn({
   return (
     <section
       ref={setNodeRef}
-      className={`min-h-[480px] min-w-0 rounded-xl
-                border bg-slate-900/80 p-3 transition-colors
+      className={`flex min-h-[500px] min-w-0 flex-col rounded-xl
+                border p-3.5 transition-colors
                 ${
                   highlighted
-                    ? "border-indigo-500 bg-indigo-500/5"
-                    : "border-slate-800"
+                    ? "border-[#6366F1] bg-[#6366F1]/[0.06] ring-1 ring-[#6366F1]/30"
+                    : "border-[#334155]/90 bg-[#111827]"
                 }`}
     >
-      <div className="mb-4 flex items-center gap-2 px-1">
+      <div className="mb-3.5 flex items-center gap-2.5 border-b border-[#334155]/60 pb-3 px-0.5">
         <span
-          className={`h-2.5 w-2.5 rounded-full
-                    ${statusColors[status]}`}
+          className={`h-2 w-2 rounded-full ${statusColors[status]}`}
         />
 
-        <h2 className="text-sm font-semibold">{status}</h2>
+        <h2 className="text-sm font-semibold tracking-tight text-[#F8FAFC]">
+          {status}
+        </h2>
 
         <span
-          className="rounded-md bg-slate-800
-                    px-2 py-0.5 text-xs text-slate-400"
+          className="rounded-md border border-[#334155] bg-[#1E293B]
+                    px-2 py-0.5 text-xs font-medium text-[#94A3B8]"
         >
           {tasks.length}
         </span>
@@ -72,11 +73,11 @@ export default function KanbanColumn({
           type="button"
           onClick={() => onAddTask(status)}
           aria-label={`Add task to ${status}`}
-          className="ml-auto rounded-md p-1
-                    text-slate-400 hover:bg-slate-800
-                    hover:text-white"
+          className="ml-auto rounded-lg p-1.5 text-[#94A3B8]
+                    transition-colors hover:bg-[#1E293B]
+                    hover:text-[#F8FAFC]"
         >
-          <Plus size={18} />
+          <Plus size={16} />
         </button>
       </div>
 
@@ -84,7 +85,7 @@ export default function KanbanColumn({
         items={tasks.map((task) => task.id)}
         strategy={verticalListSortingStrategy}
       >
-        <div className="space-y-3">
+        <div className="flex-1 space-y-2.5">
           {tasks.map((task) => (
             <TaskCard
               key={task.id}
@@ -96,12 +97,18 @@ export default function KanbanColumn({
 
           {tasks.length === 0 && (
             <div
-              className="rounded-lg border
-                            border-dashed border-slate-700
-                            p-6 text-center text-sm
-                            text-slate-500"
+              className={`flex flex-col items-center justify-center rounded-xl border
+                            border-dashed px-4 py-10 text-center transition-colors ${
+                              highlighted
+                                ? "border-[#6366F1]/70 bg-[#6366F1]/10 text-[#F8FAFC]"
+                                : "border-[#334155] bg-[#0B1120]/40 text-[#94A3B8]"
+                            }`}
             >
-              Drop tasks here
+              <Inbox size={18} className="mb-2 opacity-70" />
+              <p className="text-xs font-medium">No tasks in {status}</p>
+              <p className="mt-1 text-[11px] opacity-75">
+                {disabled ? "Clear filters to move tasks" : "Drop a task here"}
+              </p>
             </div>
           )}
         </div>
@@ -110,12 +117,12 @@ export default function KanbanColumn({
       <button
         type="button"
         onClick={() => onAddTask(status)}
-        className="mt-4 flex w-full items-center
-                justify-center gap-2 rounded-lg py-2
-                text-sm text-slate-500 transition
-                hover:bg-slate-800 hover:text-slate-200"
+        className="mt-3.5 flex w-full items-center
+                justify-center gap-1.5 rounded-lg border border-transparent
+                py-2 text-xs font-medium text-[#94A3B8] transition-colors
+                hover:border-[#334155] hover:bg-[#1E293B] hover:text-[#F8FAFC]"
       >
-        <Plus size={15} />
+        <Plus size={14} />
         Add task
       </button>
     </section>

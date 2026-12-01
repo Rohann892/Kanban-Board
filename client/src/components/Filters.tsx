@@ -31,7 +31,9 @@ export default function Filters({
         value={priority}
         onChange={(e) => onPriorityChange(e.target.value)}
         aria-label="Filter by priority"
-        className="input-field capitalize sm:w-40"
+        className={`input-field capitalize sm:w-40 ${
+          priority !== "all" ? "border-[#6366F1]/70 text-[#F8FAFC]" : ""
+        }`}
       >
         <option value="all">All priorities</option>
         {PRIORITIES.map((item) => (
@@ -45,7 +47,9 @@ export default function Filters({
         value={assignee}
         onChange={(e) => onAssigneeChange(e.target.value)}
         aria-label="Filter by assignee"
-        className="input-field sm:w-44"
+        className={`input-field sm:w-44 ${
+          assignee !== "all" ? "border-[#6366F1]/70 text-[#F8FAFC]" : ""
+        }`}
       >
         <option value="all">All assignees</option>
         {assigneeOptions.map((name) => (
@@ -59,9 +63,9 @@ export default function Filters({
         <button
           type="button"
           onClick={onClearFilters}
-          className="btn-secondary flex items-center gap-1.5"
+          className="btn-secondary flex items-center gap-1.5 border-[#6366F1]/40 text-[#F8FAFC] hover:border-[#6366F1]"
         >
-          <RotateCcw size={14} />
+          <RotateCcw size={14} className="text-[#94A3B8]" />
           Clear filters
         </button>
       )}

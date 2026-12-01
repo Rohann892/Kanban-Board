@@ -6,11 +6,15 @@ interface SearchBarProps {
 }
 
 export default function SearchBar({ value, onChange }: SearchBarProps) {
+  const isActive = value.trim() !== "";
+
   return (
     <div className="relative min-w-[200px] flex-1">
       <Search
-        size={17}
-        className="pointer-events-none absolute left-3 top-3 text-slate-500"
+        size={16}
+        className={`pointer-events-none absolute left-3 top-2.5 transition-colors ${
+          isActive ? "text-[#6366F1]" : "text-[#94A3B8]"
+        }`}
       />
 
       <input
@@ -19,7 +23,9 @@ export default function SearchBar({ value, onChange }: SearchBarProps) {
         onChange={(e) => onChange(e.target.value)}
         placeholder="Search tasks by title..."
         aria-label="Search tasks by title"
-        className="input-field pl-10 pr-9"
+        className={`input-field pl-9 pr-9 ${
+          isActive ? "border-[#6366F1]/70" : ""
+        }`}
       />
 
       {value && (
@@ -27,7 +33,7 @@ export default function SearchBar({ value, onChange }: SearchBarProps) {
           type="button"
           onClick={() => onChange("")}
           aria-label="Clear search"
-          className="absolute right-2.5 top-2.5 rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+          className="absolute right-2.5 top-2 rounded p-0.5 text-[#94A3B8] transition-colors hover:bg-[#1E293B] hover:text-[#F8FAFC]"
         >
           <X size={15} />
         </button>

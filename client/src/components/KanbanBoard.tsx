@@ -194,7 +194,7 @@ export default function KanbanBoard({
 
       <DragOverlay>
         {activeTask ? (
-          <div className="rotate-1 opacity-95 shadow-2xl">
+          <div className="rounded-xl shadow-lg ring-1 ring-[#6366F1]/50">
             <TaskCard task={activeTask} onClick={() => {}} disabled />
           </div>
         ) : null}

@@ -68,7 +68,7 @@ export default function TaskModal({
         if (!isPending) onClose();
       }}
       className="fixed inset-0 z-50 flex items-center
-            justify-center bg-black/70 p-4 backdrop-blur-sm"
+            justify-center bg-[#0B1120]/80 p-4 backdrop-blur-xs"
     >
       <div
         role="dialog"
@@ -76,16 +76,19 @@ export default function TaskModal({
         aria-labelledby="task-modal-title"
         onClick={(e) => e.stopPropagation()}
         className="max-h-[90vh] w-full max-w-lg
-                overflow-y-auto rounded-2xl border
-                border-slate-700 bg-slate-900 p-6 shadow-2xl"
+                overflow-y-auto rounded-xl border
+                border-[#334155] bg-[#111827] p-6 shadow-xl"
       >
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-5 flex items-start justify-between border-b border-[#334155]/70 pb-4">
           <div>
-            <h2 id="task-modal-title" className="text-xl font-bold text-white">
+            <h2
+              id="task-modal-title"
+              className="text-lg font-semibold tracking-tight text-[#F8FAFC]"
+            >
               {task ? "Task details" : "Create new task"}
             </h2>
             {task?.updatedAt && (
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-[#94A3B8]">
                 Updated {new Date(task.updatedAt).toLocaleString()}
               </p>
             )}
@@ -96,16 +99,16 @@ export default function TaskModal({
             onClick={onClose}
             disabled={isPending}
             aria-label="Close modal"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="rounded-lg p-1.5 text-[#94A3B8] transition-colors hover:bg-[#1E293B] hover:text-[#F8FAFC]"
           >
-            <X size={22} />
+            <X size={18} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <label className="block">
-            <span className="mb-2 block text-sm text-slate-300">
-              Task title <span className="text-red-400">*</span>
+            <span className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
+              Task title <span className="text-[#F87171]">*</span>
             </span>
 
             <input
@@ -126,12 +129,12 @@ export default function TaskModal({
               className="input-field"
             />
             {titleError && (
-              <p className="mt-1.5 text-xs text-red-400">{titleError}</p>
+              <p className="mt-1.5 text-xs text-[#F87171]">{titleError}</p>
             )}
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm text-slate-300">
+            <span className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
               Description
             </span>
 
@@ -151,7 +154,7 @@ export default function TaskModal({
 
           <div className="grid grid-cols-2 gap-4">
             <label>
-              <span className="mb-2 block text-sm text-slate-300">
+              <span className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
                 Priority
               </span>
 
@@ -174,7 +177,9 @@ export default function TaskModal({
             </label>
 
             <label>
-              <span className="mb-2 block text-sm text-slate-300">Status</span>
+              <span className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
+                Status
+              </span>
 
               <select
                 className="input-field"
@@ -196,7 +201,9 @@ export default function TaskModal({
           </div>
 
           <label className="block">
-            <span className="mb-2 block text-sm text-slate-300">Assignee</span>
+            <span className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
+              Assignee
+            </span>
 
             <input
               value={form.assignee}
@@ -213,7 +220,7 @@ export default function TaskModal({
 
           <div
             className="flex items-center gap-2
-                        border-t border-slate-700 pt-4"
+                        border-t border-[#334155]/70 pt-4"
           >
             {task && (
               <button
@@ -224,11 +231,11 @@ export default function TaskModal({
                     onDelete(task.id);
                   }
                 }}
-                className="flex items-center gap-2
-                                rounded-lg p-2 text-sm text-red-400
-                                hover:bg-red-500/10"
+                className="flex items-center gap-1.5
+                                rounded-lg px-2.5 py-2 text-xs font-medium text-[#F87171]
+                                transition-colors hover:bg-[#F87171]/10"
               >
-                <Trash2 size={16} />
+                <Trash2 size={15} />
                 Delete
               </button>
             )}
