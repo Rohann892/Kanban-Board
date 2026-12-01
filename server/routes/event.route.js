@@ -3,7 +3,7 @@ import express from "express";
 
 import {
     streamEvents
-} from "../controllers/eventController.js";
+} from "../controllers/event.controller.js";
 
 const router = express.Router();
 

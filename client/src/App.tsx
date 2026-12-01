@@ -1,9 +1,7 @@
+import BoardPage from "./pages/BoardPage";
+
 function App() {
-  return (
-    <>
-      <div>kanban dashboard is being setup</div>
-    </>
-  );
+    return <BoardPage />;
 }
 
 export default App;
