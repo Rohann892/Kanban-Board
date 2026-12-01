@@ -12,7 +12,6 @@ export const useSSE = () => {
   const [isConnected, setIsConnected] = useState(false);
 
   const pendingRefresh = useRef(false);
-  const hasConnectedOnce = useRef(false);
   const wasDisconnected = useRef(false);
 
   const pendingMutations = useIsMutating({
@@ -45,12 +44,11 @@ export const useSSE = () => {
       setIsConnected(true);
       reconnectDelay = 1000;
 
-      // Refetch board on reconnection (or subsequent connects) to sync missed updates
-      if (hasConnectedOnce.current && wasDisconnected.current) {
+      // Refetch board on reconnection (or recovery after initial disconnect)
+      if (wasDisconnected.current) {
         refreshBoard();
       }
 
-      hasConnectedOnce.current = true;
       wasDisconnected.current = false;
     };
 

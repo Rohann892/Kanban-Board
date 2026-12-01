@@ -57,7 +57,8 @@ export const createTask = async (req, res) => {
             });
         }
 
-        const position = await Task.countDocuments({ status });
+        const lastTask = await Task.findOne({ status }).sort({ position: -1 });
+        const position = lastTask ? lastTask.position + 1 : 0;
 
         const task = await Task.create({
             title: title.trim(),
