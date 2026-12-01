@@ -46,6 +46,7 @@ This application enables teams to create, organize, edit, filter, and reorder ta
 ## Technology Stack
 
 ### Frontend
+
 - **React 19** + **TypeScript** + **Vite**
 - **Tailwind CSS v4** (`@tailwindcss/vite`)
 - **TanStack React Query v5** (server state, optimistic updates, scoped mutation serialization)
@@ -55,6 +56,7 @@ This application enables teams to create, organize, edit, filter, and reorder ta
 - **Lucide React** & **React Hot Toast**
 
 ### Backend
+
 - **Node.js** + **Express.js v5**
 - **MongoDB Atlas & Mongoose** (schema validation, compound indexes, transactions)
 - **Server-Sent Events (SSE)** (custom in-memory client registry + 25s heartbeat)
@@ -163,10 +165,12 @@ Kanban/
 ## Local Installation & Setup
 
 ### Prerequisites
+
 - Node.js v20+ (LTS recommended)
 - A MongoDB Atlas cluster (or local MongoDB replica set, required for multi-document transactions)
 
 ### 1. Configure Backend
+
 ```bash
 cd server
 cp .env.example .env
@@ -174,15 +178,18 @@ cp .env.example .env
 npm install
 npm run dev
 ```
+
 The backend starts on **http://localhost:8000** (port 5000 is intentionally avoided due to macOS AirPlay Receiver conflict).
 
 ### 2. Configure Frontend
+
 ```bash
 cd client
 cp .env.example .env
 npm install
 npm run dev
 ```
+
 The frontend starts on **http://localhost:5173**.
 
 ---
@@ -190,18 +197,20 @@ The frontend starts on **http://localhost:5173**.
 ## Environment Variables
 
 ### Backend (`server/.env`)
-| Variable | Description | Default / Example |
-| --- | --- | --- |
-| `PORT` | HTTP server port | `8000` |
-| `NODE_ENV` | Runtime environment (`development` / `production`) | `development` |
-| `MONGO_URI` | MongoDB Atlas connection string (replica set required for transactions) | `mongodb+srv://...` |
-| `CORS_ORIGIN` | Comma-separated allowed frontend origins | `http://localhost:5173` |
-| `ENABLE_FAILURE_SIMULATION` | Enables `x-simulate-failure` / random failures (`true` / `false`) | `true` |
-| `API_FAILURE_RATE` | Random failure probability `0` to `1` | `0` |
+
+| Variable                    | Description                                                             | Default / Example       |
+| --------------------------- | ----------------------------------------------------------------------- | ----------------------- |
+| `PORT`                      | HTTP server port                                                        | `8000`                  |
+| `NODE_ENV`                  | Runtime environment (`development` / `production`)                      | `development`           |
+| `MONGO_URI`                 | MongoDB Atlas connection string (replica set required for transactions) | `mongodb+srv://...`     |
+| `CORS_ORIGIN`               | Comma-separated allowed frontend origins                                | `http://localhost:5173` |
+| `ENABLE_FAILURE_SIMULATION` | Enables `x-simulate-failure` / random failures (`true` / `false`)       | `true`                  |
+| `API_FAILURE_RATE`          | Random failure probability `0` to `1`                                   | `0`                     |
 
 ### Frontend (`client/.env`)
-| Variable | Description | Default / Example |
-| --- | --- | --- |
+
+| Variable       | Description                                 | Default / Example           |
+| -------------- | ------------------------------------------- | --------------------------- |
 | `VITE_API_URL` | Base URL for backend API (including `/api`) | `http://localhost:8000/api` |
 
 ---
@@ -209,7 +218,9 @@ The frontend starts on **http://localhost:5173**.
 ## API Documentation
 
 ### `GET /api/board`
+
 Returns all tasks sorted by `status` and `position`.
+
 - **Response `200 OK`:** Array of Task objects:
   ```json
   [
@@ -227,20 +238,28 @@ Returns all tasks sorted by `status` and `position`.
   ```
 
 ### `POST /api/tasks`
+
 Creates a new task at the end of the target status column and broadcasts `task:created`.
+
 - **Body:** `{ "title": "...", "description": "...", "priority": "low|medium|high", "assignee": "...", "status": "Backlog|Todo|In Progress|Done" }`
 - **Responses:** `201 Created` (task JSON), `400 Bad Request` (validation failure), `503 Service Unavailable` (simulated failure).
 
 ### `PATCH /api/tasks/:id`
+
 Updates one or more task fields (`title`, `description`, `priority`, `assignee`, `status`, `position`). When `status` or `position` changes, executes a MongoDB transaction via `reorderTask` to shift affected task positions atomically, then broadcasts `board:updated`.
+
 - **Responses:** `200 OK` (updated task JSON), `400 Bad Request`, `404 Not Found`, `503 Service Unavailable`.
 
 ### `DELETE /api/tasks/:id`
+
 Deletes the task inside a MongoDB transaction, decrements `position` for subsequent tasks in the same column, and broadcasts `task:deleted` and `board:updated`.
+
 - **Responses:** `200 OK` (`{ "message": "Task deleted successfully", "id": "..." }`), `400 Bad Request`, `404 Not Found`, `503 Service Unavailable`.
 
 ### `GET /api/events`
+
 Opens a persistent Server-Sent Events stream (`text/event-stream`) with `connected` handshake and 25-second heartbeat comments (`: heartbeat`).
+
 - **Events:** `connected`, `task:created`, `board:updated`, `task:deleted`.
 
 ---
@@ -279,6 +298,7 @@ Opens a persistent Server-Sent Events stream (`text/event-stream`) with `connect
 ## Testing Instructions
 
 ### Automated Build, Lint & Integration Checks
+
 ```bash
 # Frontend TypeScript check, production Vite build, and ESLint
 cd client
@@ -291,6 +311,7 @@ node --check index.js config/db.js models/task.js routes/task.route.js routes/ev
 ```
 
 ### Manual End-to-End Verification Checklist
+
 1. Start backend (`cd server && npm run dev`) and frontend (`cd client && npm run dev`).
 2. **CRUD & Validation:** Click **New Task**, try submitting an empty title (blocked with validation error), create tasks across columns, edit fields in the modal, and delete a task.
 3. **Drag and Drop:** Reorder within a column, move across columns, drop at the start/end of a column, drop into an empty column, and refresh the page to confirm MongoDB persistence.
@@ -303,10 +324,12 @@ node --check index.js config/db.js models/task.js routes/task.route.js routes/ev
 ## Deployment Instructions
 
 ### 1. Database (MongoDB Atlas)
+
 - Use an M0 or higher MongoDB Atlas cluster (replica set enabled by default for transactions).
 - Whitelist Render's outbound IPs (or `0.0.0.0/0` for dynamic Render IPs) and copy the `mongodb+srv://...` connection string.
 
 ### 2. Backend (Render Web Service)
+
 - Create a **Web Service** on Render pointing to the `server` root directory.
 - **Build Command:** `npm install`
 - **Start Command:** `npm start`
@@ -319,6 +342,7 @@ node --check index.js config/db.js models/task.js routes/task.route.js routes/ev
   - `API_FAILURE_RATE=0`
 
 ### 3. Frontend (Vercel)
+
 - Import the repository on Vercel and set **Root Directory** to `client`.
 - **Framework Preset:** Vite (`npm run build`, output directory `dist`).
 - `client/vercel.json` is included so SPA routes and URL query states resolve to `/index.html`.
@@ -338,4 +362,3 @@ node --check index.js config/db.js models/task.js routes/task.route.js routes/ev
 ## AI Coding Tools Used
 
 - ChatGPT
-- GitHub Copilot
