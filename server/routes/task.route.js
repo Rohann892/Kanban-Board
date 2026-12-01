@@ -1,3 +1,4 @@
+
 import express from "express";
 
 import {
@@ -7,14 +8,38 @@ import {
     deleteTask
 } from "../controllers/taskController.js";
 
+import {
+    simulateFailure
+} from "../middleware/simulateFailure.js";
+
+import {
+    taskLockMiddleware
+} from "../middleware/taskLockMiddleware.js";
+
 const router = express.Router();
 
+// Fetch board
 router.get("/board", getBoard);
 
-router.post("/tasks", createTask);
+// Create task
+router.post(
+    "/tasks",
+    simulateFailure,
+    taskLockMiddleware(createTask)
+);
 
-router.patch("/tasks/:id", updateTask);
+// Update task
+router.patch(
+    "/tasks/:id",
+    simulateFailure,
+    taskLockMiddleware(updateTask)
+);
 
-router.delete("/tasks/:id", deleteTask);
+// Delete task
+router.delete(
+    "/tasks/:id",
+    simulateFailure,
+    taskLockMiddleware(deleteTask)
+);
 
 export default router;
